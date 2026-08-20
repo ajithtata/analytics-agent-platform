@@ -1,0 +1,742 @@
+tables:
+
+  Dim_Date:
+    description: Date dimension for time-based analysis
+    synonyms:
+      - Date
+      - Calendar
+      - Time
+      - Period
+    columns:
+
+      Date:
+        type: date
+        description: Full calendar date
+        synonyms:
+          - Day
+          - Calendar Date
+
+      Month:
+        type: string
+        description: Month name (e.g., Jan, Feb)
+        synonyms:
+          - Month Name
+
+      Month Number:
+        type: integer
+        description: Month number (1–12)
+
+      Quarter:
+        type: string
+        description: Quarter of the year
+        synonyms:
+          - Qtr
+
+      Year:
+        type: integer
+        description: Year value
+
+      YearMonth:
+        type: string
+        description: Combined year and month (YYYYMM)
+
+  Dim_Line:
+    description: Production line details
+    synonyms:
+      - Line
+      - Production Area
+      - Manufacturing Line
+      - Assembly Line
+
+    columns:
+
+      Production Line:
+        type: string
+        description: Name of the production line
+        synonyms:
+          - Line
+          - Manufacturing Line
+          - Production Area
+          - Assembly Line
+
+  Dim_Machine:
+    description: Machine master data
+    synonyms:
+      - Machine
+      - Equipment
+      - Station
+      - Inspection Station
+      - Tool
+
+    columns:
+
+      Machine Name:
+        type: string
+        description: Unique machine identifier
+        synonyms:
+          - Machine
+          - Equipment
+          - Tool
+          - Station
+          - Inspection Station
+
+      Machine Description:
+        type: string
+        description: Description of the machine
+
+      source_ip:
+        type: string
+        description: IP address of machine source
+
+  Fact_Inspection:
+    description: Fact table containing inspection results and defects
+    synonyms:
+      - Inspection Data
+      - Quality Data
+      - Inspection Records
+      - Defect Data
+
+    columns:
+
+      id:
+        type: integer
+        description: Unique inspection record ID
+        synonyms:
+          - Inspection ID
+          - Record ID
+
+      barcode:
+        type: string
+        description: Product barcode identifier
+        synonyms:
+          - Product ID
+          - Serial Number
+          - SN
+          - Panel ID
+          - Module ID
+
+      DateTime:
+        type: datetime
+        description: Timestamp of inspection
+        synonyms:
+          - Inspection Date
+          - Inspection Time
+          - Timestamp
+
+      Inspection Result:
+        type: string
+        description: Result of inspection (OK, Normal, Defect)
+        synonyms:
+	        - Defect Detail
+          - Result
+          - Defect Status
+          - Inspection Status
+          - Quality Result
+          - Defect Description
+          - Defect Name
+          - Fault Name
+          - Fault Description
+
+      Inspection Type:
+        type: string
+        description: Type of inspection (EL, VI)
+        synonyms:
+          - Inspection Mode
+          - Inspection Process
+          - Test Type
+          - Inspection Category
+
+      Defect Position:
+        type: string
+        description: Location of defect on product
+        synonyms:
+          - Defect Location
+          - Fault Location
+          - Failure Position
+
+      Machine Name:
+        type: string
+        description: Machine performing inspection
+        synonyms:
+          - Machine
+          - Equipment
+          - Inspection Station
+          - Station
+
+      Machine Description:
+        type: string
+        description: Description of machine
+
+      Production Line:
+        type: string
+        description: Production line name
+        synonyms:
+          - Line
+          - Manufacturing Line
+
+      source_ip:
+        type: string
+        description: Source machine IP
+
+      viimagepath:
+        type: string
+        description: Path to inspection image
+        synonyms:
+          - Image
+          - Defect Image
+          - Inspection Image
+
+measures:
+
+  Total Inspections:
+    formula: COUNT(Fact_Inspection[id])
+    description: Total number of inspections performed
+    category: Volume KPI
+    synonyms:
+      - Inspection Count
+      - Total Checked
+      - Units Inspected
+      - Production Count
+      - Throughput
+
+  Total Defects:
+    formula: CALCULATE([Total Inspections], NOT(LOWER(Fact_Inspection[Inspection Result]) IN {"ok","normal"}))
+    description: Total number of failed inspections
+    category: Quality KPI
+    synonyms:
+      - Defects
+      - Defect Count
+      - Rejects
+      - Rejections
+      - Failure Count
+      - NG Count
+      - NOK Count
+      - Bad Units
+      - Failed Units
+
+  Total Pass:
+    formula: CALCULATE([Total Inspections], LOWER(Fact_Inspection[Inspection Result]) IN {"ok","normal"})
+    description: Total number of passed inspections
+    category: Quality KPI
+    synonyms:
+      - Good Count
+      - Passed Inspections
+      - Good Units
+      - Accepted Units
+      - OK Count
+
+  Defect Rate %:
+    formula: DIVIDE([Total Defects], [Total Inspections])
+    description: Percentage of defects
+    category: Quality KPI
+    synonyms:
+      - Defect Percentage
+      - Reject Rate
+      - Failure Rate
+      - NG Rate
+      - Defective Percentage
+
+  Yield %:
+    formula: DIVIDE([Total Pass], [Total Inspections]) * 100
+    description: Percentage of passed inspections
+    category: Quality KPI
+    synonyms:
+      - Yield
+      - Efficiency
+      - FPY
+      - First Pass Yield
+      - Pass Rate
+      - Quality Yield
+
+  EL Defects:
+    formula: CALCULATE([Total Defects], Fact_Inspection[Inspection Type] = "EL")
+    description: Defects identified in EL inspection
+    category: Inspection KPI
+    synonyms:
+      - EL Rejects
+      - EL Failures
+      - EL NG
+
+  VI Defects:
+    formula: CALCULATE([Total Defects], Fact_Inspection[Inspection Type] = "VI")
+    description: Defects identified in VI inspection
+    category: Inspection KPI
+    synonyms:
+      - VI Rejects
+      - VI Failures
+      - VI NG
+
+  Last 7 Days Defects:
+    formula: CALCULATE([Total Defects], DATESINPERIOD(Dim_Date[Date], MAX(Dim_Date[Date]), -7, DAY))
+    description: Defects in last 7 days
+    category: Trend KPI
+    synonyms:
+      - Weekly Defects
+      - Last Week Defects
+      - Recent Defects
+
+  Top Machine Rank:
+    formula: RANKX(ALL(Fact_Inspection[Machine Name]), [Total Defects],, DESC)
+    description: Rank machines by defect count
+    category: Ranking KPI
+    synonyms:
+      - Machine Ranking
+      - Top Defective Machine
+      - Worst Machine Rank
+
+calculated_columns:
+
+  Defect_Category:
+    description: Classifies inspection results into defect or non-defect
+    logic: |
+      IF(
+        LOWER(TRIM([Inspection Result])) IN {"ok","normal"},
+        "Non Defect",
+        "Defect"
+      )
+
+relationships:
+  - Fact_Inspection.DateTime -> Dim_Date.Date
+  - Fact_Inspection.Machine Name -> Dim_Machine.Machine Name
+  - Fact_Inspection.Production Line -> Dim_Line.Production Line
+
+value_mappings:
+
+  Inspection Result:
+
+    pass_values:
+      - OK
+      - Normal
+
+    fail_values:
+      - Defect
+
+  Inspection Type:
+
+    values:
+      - EL
+      - VI
+
+business_glossary:
+
+  yield:
+    maps_to: Yield %
+
+  efficiency:
+    maps_to: Yield %
+
+  pass_rate:
+    maps_to: Yield %
+
+  quality:
+    maps_to: Yield %
+
+  reject:
+    maps_to: Total Defects
+
+  cell crack:
+    maps_to: Total Defects
+
+  cell chip:
+    maps_to: Total Defects
+
+  crack:
+    maps_to: Total Defects
+
+  chip:
+    maps_to: Total Defects
+
+  soldering defect:
+    maps_to: Total Defects        
+
+  rejection:
+    maps_to: Total Defects
+
+  defect:
+    maps_to: Total Defects
+
+  failure:
+    maps_to: Total Defects
+
+  ng:
+    maps_to: Total Defects
+
+  nok:
+    maps_to: Total Defects
+
+  good_units:
+    maps_to: Total Pass
+
+  station:
+    maps_to: Machine Name
+
+  machine:
+    maps_to: Machine Name
+
+  equipment:
+    maps_to: Machine Name
+
+  line:
+    maps_to: Production Line
+
+  product:
+    maps_to: barcode
+
+  panel:
+    maps_to: barcode
+
+  serial_number:
+    maps_to: barcode
+
+  module_number:
+    maps_to: barcode
+
+industry_synonyms:
+
+  NG:
+    maps_to: Total Defects
+
+  NOK:
+    maps_to: Total Defects
+
+  Reject:
+    maps_to: Total Defects
+
+  Scrap:
+    maps_to: Total Defects
+
+  Failure:
+    maps_to: Total Defects
+
+  Good:
+    maps_to: Total Pass
+
+  Quality:
+    maps_to: Yield %
+
+query_patterns:
+
+  - question: Which machine has the highest defects?
+    use_measure: Total Defects
+    group_by: Machine Name
+
+  - question: Which production line has the lowest yield?
+    use_measure: Yield %
+    group_by: Production Line
+
+  - question: Show defect trend by month
+    use_measure: Total Defects
+    group_by: Month
+
+  - question: Compare EL and VI defects
+    use_measure: Total Defects
+    group_by: Inspection Type
+
+  - question: Top 10 defective machines
+    use_measure: Total Defects
+    group_by: Machine Name
+
+  - question: What is today's yield?
+    use_measure: Yield %
+
+  - question: Which line has the highest reject rate?
+    use_measure: Defect Rate %
+    group_by: Production Line
+
+business_rules:
+
+  - OK and Normal are considered non-defect
+  - All other inspection results are defects
+  - Cell Crack -> Fact_Inspection[Inspection Result]
+  - Breakage -> Fact_Inspection[Inspection Result]
+  - Never use Defect Position until it is asked for the position.
+
+Only use columns listed above.
+  - EL and VI are primary inspection types
+  - Yield % and Defect Rate % are key KPIs
+  - Use existing measures whenever possible
+  - Do not recreate KPI calculations if a measure already exists
+
+kpis:
+
+  - Yield %: Higher is better
+  - Defect Rate %: Lower is better
+  - Total Defects: Key quality metric
+  - Total Inspections: Production volume metric
+
+
+analytics_execution_rules:
+
+  Descriptive:
+    allow_direct_dax: true
+
+  Diagnostic:
+    require_dimension: true
+
+  Predictive:
+    require_time_horizon: true
+    allow_forecasting_functions: true
+
+  Prescriptive:
+    require_root_cause_analysis: true
+    generate_recommendation_text: true
+
+
+analytics_categories:
+
+  Descriptive:
+    description: >
+      Questions asking what happened, current status,
+      counts, totals, trends and summaries.
+
+    dax_patterns:
+      - SUM
+      - COUNT
+      - COUNTROWS
+      - DISTINCTCOUNT
+      - AVERAGE
+      - CALCULATE
+
+    supported_queries:
+      - total defects
+      - total inspections
+      - yield
+      - pass rate
+      - trend
+      - breakdown
+      - summary
+
+    required_entities:
+      - Measure
+
+    optional_entities:
+      - Date
+      - Machine
+      - Production Line
+
+    clarification_rules:
+
+      - missing: Measure
+        question: What KPI would you like to analyze?
+
+      - missing: Time Period
+        question: What date range should be considered?
+
+  Diagnostic:
+    description: >
+      Questions asking why something happened,
+      root causes, contributors and comparisons.
+
+    dax_patterns:
+      - CALCULATE
+      - FILTER
+      - RANKX
+      - TOPN
+      - SUMMARIZE
+
+    supported_queries:
+      - why
+      - root cause
+      - contributor
+      - compare
+      - reason for defect
+
+    required_entities:
+      - Measure
+      - Dimension
+
+    optional_entities:
+      - Date
+
+    clarification_rules:
+
+      - missing: Dimension
+        question: Should analysis be by Machine, Line or Inspection Type?
+
+      - missing: Time Period
+        question: Which period should be analyzed?
+
+  Predictive:
+    description: >
+      Questions asking future projections,
+      expected trends or forecasts.
+
+    dax_patterns:
+      - TREND
+      - MOVING_AVERAGE
+      - FORECAST
+
+    supported_queries:
+      - predict
+      - forecast
+      - future
+      - expected
+
+    required_entities:
+      - KPI
+      - Time Horizon
+
+    clarification_rules:
+
+      - missing: Time Horizon
+        question: How far ahead should the prediction be generated?
+
+      - missing: KPI
+        question: Which KPI should be forecasted?
+
+  Prescriptive:
+    description: >
+      Questions asking what actions should be taken
+      to improve a KPI.
+
+    dax_patterns:
+      - Impact Analysis
+      - Scenario Analysis
+
+    supported_queries:
+      - recommend
+      - improve
+      - optimize
+      - action
+
+    required_entities:
+      - KPI
+
+    clarification_rules:
+
+      - missing: KPI
+        question: Which KPI would you like recommendations for?
+
+ai_agent_configuration:
+
+  confidence_thresholds:
+
+    high: 0.90
+    medium: 0.75
+    low: 0.60
+
+  behavior:
+
+    high_confidence:
+      action: generate_dax
+
+    medium_confidence:
+      action: validate_assumptions
+
+    low_confidence:
+      action: ask_clarification
+
+  clarification_limit: 3
+
+context_resolution:
+
+  default_time_period: null
+
+  default_topn: 10
+
+  infer_latest_period: true
+
+  infer_current_month: true
+
+  infer_current_year: true
+
+entity_requirements:
+
+  Date:
+    aliases:
+      - today
+      - yesterday
+      - this month
+      - this year
+
+  Machine:
+    aliases:
+      - equipment
+      - station
+
+  Production Line:
+    aliases:
+      - line
+      - assembly line
+
+  Inspection Type:
+    aliases:
+      - EL
+      - VI
+
+clarification_engine:
+
+  date_required_categories:
+    - Diagnostic
+    - Predictive
+
+  ranking_required_entities:
+    - Machine
+    - Production Line
+
+  trend_required_entities:
+    - Date
+
+  forecast_required_entities:
+    - Date
+    - KPI
+
+
+
+llm_instructions: |
+
+  When converting natural language questions to DAX:
+
+  1. Use existing measures whenever available.
+  2. Resolve user terminology using synonyms.
+  3. Resolve business terms using business_glossary.
+  4. Treat OK and Normal as passed inspections.
+  5. Treat all remaining inspection results as defects.
+  6. Use Dim_Date for all time intelligence calculations.
+  7. Use Production Line for line-level analysis.
+  8. Use Machine Name for machine-level analysis.
+  9. Prefer measures over raw aggregation logic.
+  10. Generate valid Power BI DAX only.
+  11. For ranking requests use Top Machine Rank when applicable.
+  12. For trend requests use Date, Month, Quarter, or Year from Dim_Date.
+  13. Map NG, NOK, Reject, Failure, Scrap and Defect to Total Defects.
+  14. Map Yield, Efficiency, FPY and Pass Rate to Yield %.
+
+advanced_llm_instructions: |
+
+  Step 1:
+  Identify Analytics Category.
+
+  Categories:
+  - Descriptive
+  - Diagnostic
+  - Predictive
+  - Prescriptive
+
+  Step 2:
+  Evaluate confidence score.
+
+  If confidence >= 0.90:
+    Generate DAX directly.
+
+  If confidence between 0.75 and 0.90:
+    Validate assumptions before generating DAX.
+
+  If confidence < 0.75:
+    Ask clarification questions.
+
+  Step 3:
+  Check required entities for selected category.
+
+  Step 4:
+  Resolve synonyms and glossary mappings.
+
+  Step 5:
+  Prefer existing measures.
+
+  Step 6:
+  Validate all referenced tables,
+  columns and measures exist.
+
+  Step 7:
+  Generate optimized Power BI DAX.
